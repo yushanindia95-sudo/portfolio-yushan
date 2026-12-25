@@ -50,7 +50,7 @@ const MainContainer = ({ children }: PropsWithChildren) => {
           observer.disconnect();
         }
       },
-      { rootMargin: "700px 0px" }
+      { rootMargin: "1000px 0px" }
     );
     observer.observe(el);
     return () => observer.disconnect();
