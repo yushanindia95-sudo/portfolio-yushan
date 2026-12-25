@@ -17,7 +17,18 @@ const Scene = () => {
   const canvasDiv = useRef<HTMLDivElement | null>(null);
   const hoverDivRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef(new THREE.Scene());
-  const { setLoading } = useLoading();
+  const { setLoading, brandsReady } = useLoading();
+  const charReadyRef = useRef(false);
+  const brandsReadyRef = useRef(brandsReady);
+  const finishLoadingRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    brandsReadyRef.current = brandsReady;
+    if (brandsReady && charReadyRef.current && finishLoadingRef.current) {
+      finishLoadingRef.current();
+      finishLoadingRef.current = null;
+    }
+  }, [brandsReady]);
 
   useEffect(() => {
     const containerEl = canvasDiv.current;
@@ -26,6 +37,7 @@ const Scene = () => {
     let isDisposed = false;
     let rafId = 0;
     let introTimer: ReturnType<typeof setTimeout> | undefined;
+    let safetyTimer: ReturnType<typeof setTimeout> | undefined;
     let animCleanup: (() => void) | undefined;
     let loadedChar: THREE.Object3D | null = null;
     let resizeHandler: (() => void) | undefined;
@@ -96,16 +108,32 @@ const Scene = () => {
         mixer.update(0);
         renderer.render(scene, camera);
 
-        progress.loaded().then(() => {
-          if (isDisposed) return;
-          introTimer = setTimeout(() => {
+        let finished = false;
+        const finishLoading = () => {
+          if (finished || isDisposed) return;
+          finished = true;
+          if (safetyTimer) clearTimeout(safetyTimer);
+          progress.loaded().then(() => {
             if (isDisposed) return;
-            introStarted = true;
-            introStartElapsed = 0;
-            light.turnOnLights();
-            animations.startIntro();
-          }, 1550);
-        });
+            introTimer = setTimeout(() => {
+              if (isDisposed) return;
+              introStarted = true;
+              introStartElapsed = 0;
+              light.turnOnLights();
+              animations.startIntro();
+            }, 1550);
+          });
+        };
+
+        // Wait until BOTH the hero character AND Brands I Worked With 3D balls are loaded & pre-warmed
+        // (with a 5s safety cap so the loading screen can never hang!)
+        charReadyRef.current = true;
+        if (brandsReadyRef.current) {
+          finishLoading();
+        } else {
+          finishLoadingRef.current = finishLoading;
+          safetyTimer = setTimeout(finishLoading, 5000);
+        }
 
         resizeHandler = () => {
           if (loadedChar) {
@@ -221,6 +249,8 @@ const Scene = () => {
       progress.clear();
       if (debounce) clearTimeout(debounce);
       if (introTimer) clearTimeout(introTimer);
+      if (safetyTimer) clearTimeout(safetyTimer);
+      finishLoadingRef.current = null;
       if (animCleanup) animCleanup();
       if (resizeHandler) window.removeEventListener("resize", resizeHandler);
       document.removeEventListener("mousemove", onMouseMove);

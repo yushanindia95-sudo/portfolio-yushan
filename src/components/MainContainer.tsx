@@ -1,11 +1,4 @@
-import {
-  lazy,
-  PropsWithChildren,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { PropsWithChildren, useEffect, useState } from "react";
 import About from "./About";
 import Career from "./Career";
 import Contact from "./Contact";
@@ -13,18 +6,17 @@ import Cursor from "./Cursor";
 import Landing from "./Landing";
 import Navbar from "./Navbar";
 import SocialIcons from "./SocialIcons";
+import TechStack from "./TechStack";
 import WhatIDo from "./WhatIDo";
 import Work from "./Work";
 import setSplitText from "./utils/splitText";
-
-const TechStack = lazy(() => import("./TechStack"));
+import { useLoading } from "../context/LoadingProvider";
 
 const MainContainer = ({ children }: PropsWithChildren) => {
+  const { setBrandsReady } = useLoading();
   const [isDesktopView, setIsDesktopView] = useState<boolean>(
     window.innerWidth > 1024
   );
-  const [showTechStack, setShowTechStack] = useState(false);
-  const techSentinelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const resizeHandler = () => {
@@ -38,23 +30,12 @@ const MainContainer = ({ children }: PropsWithChildren) => {
     };
   }, []);
 
-  // Defer heavy TechStack WebGL/Rapier/N8AO mount until user scrolls near it so hero startup stays silky smooth
+  // On mobile/tablet (where 3D brands canvas isn't shown), mark brands ready immediately
   useEffect(() => {
-    if (!isDesktopView || showTechStack) return;
-    const el = techSentinelRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setShowTechStack(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "400px 0px" }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [isDesktopView, showTechStack]);
+    if (!isDesktopView) {
+      setBrandsReady(true);
+    }
+  }, [isDesktopView, setBrandsReady]);
 
   return (
     <div className="container-main">
@@ -70,19 +51,7 @@ const MainContainer = ({ children }: PropsWithChildren) => {
             <WhatIDo />
             <Career />
             <Work />
-            {isDesktopView && (
-              <div ref={techSentinelRef} className="techstack-slot">
-                {showTechStack ? (
-                  <Suspense fallback={<div className="techstack"></div>}>
-                    <TechStack />
-                  </Suspense>
-                ) : (
-                  <div className="techstack">
-                    <h2>Brands I Worked With</h2>
-                  </div>
-                )}
-              </div>
-            )}
+            {isDesktopView && <TechStack />}
             <Contact />
           </div>
         </div>

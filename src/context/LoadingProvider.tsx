@@ -11,6 +11,8 @@ interface LoadingType {
   isLoading: boolean;
   setIsLoading: (state: boolean) => void;
   setLoading: (percent: number) => void;
+  brandsReady: boolean;
+  setBrandsReady: (ready: boolean) => void;
 }
 
 export const LoadingContext = createContext<LoadingType | null>(null);
@@ -18,6 +20,7 @@ export const LoadingContext = createContext<LoadingType | null>(null);
 export const LoadingProvider = ({ children }: PropsWithChildren) => {
   const [isLoading, setIsLoading] = useState(true);
   const [loading, setLoading] = useState(0);
+  const [brandsReady, setBrandsReady] = useState(false);
 
   // Memoize context value so loading percent ticks never re-render consumers like Scene
   const value = useMemo(
@@ -25,8 +28,10 @@ export const LoadingProvider = ({ children }: PropsWithChildren) => {
       isLoading,
       setIsLoading,
       setLoading,
+      brandsReady,
+      setBrandsReady,
     }),
-    [isLoading]
+    [isLoading, brandsReady]
   );
 
   return (

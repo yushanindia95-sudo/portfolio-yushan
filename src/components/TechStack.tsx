@@ -8,6 +8,7 @@ import {
   RigidBody,
   RapierRigidBody,
 } from "@react-three/rapier";
+import { useLoading } from "../context/LoadingProvider";
 
 const brands = [
   {
@@ -54,8 +55,7 @@ const brands = [
   },
 ];
 
-// Smoothly convert the navy-background Barfoot & Thompson logo to a clean white background
-// while turning the white text into crisp navy (#133470) and keeping the yellow '&' gold.
+// Convert the navy-background Barfoot & Thompson logo to a clean white ball with navy text + gold '&'
 function recolorBarfootLogo(img: HTMLImageElement): HTMLCanvasElement {
   const off = document.createElement("canvas");
   off.width = img.naturalWidth || img.width;
@@ -100,15 +100,16 @@ function recolorBarfootLogo(img: HTMLImageElement): HTMLCanvasElement {
   return off;
 }
 
-// Build a crisp 2:1 equirectangular canvas texture with each logo placed twice side-by-side
+// Lightweight 512x256 (2:1) canvas texture (4x smaller GPU memory & faster upload)
 function createBrandSphereTexture(
   src: string,
   bg: string,
   scale: number,
-  recolorBarfootToWhite = false
+  recolorBarfootToWhite = false,
+  onLoad?: () => void
 ): THREE.CanvasTexture {
-  const width = 1024;
-  const height = 512;
+  const width = 512;
+  const height = 256;
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -119,7 +120,7 @@ function createBrandSphereTexture(
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 2;
 
   const img = new Image();
   img.crossOrigin = "anonymous";
@@ -143,27 +144,31 @@ function createBrandSphereTexture(
     ctx.drawImage(drawSource, width * 0.25 - drawW / 2, y, drawW, drawH);
     ctx.drawImage(drawSource, width * 0.75 - drawW / 2, y, drawW, drawH);
     texture.needsUpdate = true;
+    onLoad?.();
   };
+  img.onerror = () => onLoad?.();
   img.src = src;
 
   return texture;
 }
 
-const sphereGeometry = new THREE.SphereGeometry(1, 24, 24);
+// Lower-poly geometry (18x18) for smooth rendering even on integrated GPUs
+const sphereGeometry = new THREE.SphereGeometry(1, 18, 18);
 
-// 24 spheres = 4 crisp spheres per brand (balanced cluster, much smoother physics!)
-const spheres = [...Array(24)].map((_, i) => ({
-  scale: [0.85, 1.05, 0.9, 1.0][i % 4],
+// 18 spheres = 3 per brand, already placed cleanly in the center cluster (no entrance transition!)
+const spheres = [...Array(18)].map((_, i) => ({
+  scale: [0.95, 1.1, 0.98][i % 3],
   startPos: [
-    ((i % 6) - 2.5) * 2.4 + (Math.random() - 0.5) * 0.8,
-    (Math.floor(i / 6) - 1.5) * 2.2 - 1.2 + (Math.random() - 0.5) * 0.6,
-    (Math.random() - 0.5) * 2.5,
+    ((i % 6) - 2.5) * 2.35,
+    (Math.floor(i / 6) - 1) * 2.15 - 1.2,
+    ((i % 3) - 1) * 1.3,
   ] as [number, number, number],
 }));
 
-// Reusable scratch vectors (zero per-frame allocations / GC stutter!)
+// Reusable scratch vectors (zero per-frame allocations / GC stutter)
 const _impulse = new THREE.Vector3();
 const _target = new THREE.Vector3();
+const _pointerLerp = new THREE.Vector3();
 
 type SphereProps = {
   scale: number;
@@ -180,7 +185,7 @@ function SphereGeo({ scale, startPos, material, isActive }: SphereProps) {
     const dt = Math.min(0.05, delta);
     const t = api.current.translation();
     const len = Math.hypot(t.x, t.y, t.z) || 1;
-    // Exact silky radial pull matching the original fluid physics feel (zero GC allocations!)
+    // Original ball speed & fluid radial pull
     _impulse.set(
       (t.x / len) * -50 * dt * scale,
       (t.y / len) * -150 * dt * scale,
@@ -213,8 +218,6 @@ type PointerProps = {
   isActive: boolean;
 };
 
-const _pointerLerp = new THREE.Vector3();
-
 function Pointer({ isActive }: PointerProps) {
   const ref = useRef<RapierRigidBody>(null);
 
@@ -225,7 +228,6 @@ function Pointer({ isActive }: PointerProps) {
       (pointer.y * viewport.height) / 2,
       0
     );
-    // Smooth lerp so cursor pushes spheres fluidly instead of teleporting into them
     _pointerLerp.lerp(_target, 0.2);
     ref.current.setNextKinematicTranslation(_pointerLerp);
   });
@@ -244,17 +246,21 @@ function Pointer({ isActive }: PointerProps) {
 
 const TechStack = () => {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  // Start active immediately once lazy-mounted so balls always show on Vercel without extra scrolling
-  const [isActive, setIsActive] = useState(true);
-  // Spawn spheres 1-by-1 so entering the section never causes a physics/GPU spike
-  const [visibleCount, setVisibleCount] = useState(1);
+  const { isLoading, setBrandsReady } = useLoading();
+  const [isVisible, setIsVisible] = useState(false);
+  const [texturesDone, setTexturesDone] = useState(false);
+  const [canvasReady, setCanvasReady] = useState(false);
+
+  // Keep physics + rendering active behind the loading screen so the balls pre-warm & settle,
+  // then pause automatically when offscreen once the site is open (0% wasted GPU!)
+  const isActive = isLoading || isVisible;
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        setIsActive(entries.some((entry) => entry.isIntersecting));
+        setIsVisible(entries.some((entry) => entry.isIntersecting));
       },
       { rootMargin: "200px 0px" }
     );
@@ -262,22 +268,21 @@ const TechStack = () => {
     return () => observer.disconnect();
   }, []);
 
-  // Progressively add 1 ball every 110ms while active until all spheres are loaded
-  useEffect(() => {
-    if (!isActive || visibleCount >= spheres.length) return;
-    const timer = setTimeout(() => {
-      setVisibleCount((prev) => Math.min(spheres.length, prev + 1));
-    }, 110);
-    return () => clearTimeout(timer);
-  }, [isActive, visibleCount]);
-
   const materials = useMemo(() => {
+    let loadedCount = 0;
+    const markLoaded = () => {
+      loadedCount++;
+      if (loadedCount >= brands.length) {
+        setTexturesDone(true);
+      }
+    };
     return brands.map((brand) => {
       const texture = createBrandSphereTexture(
         brand.src,
         brand.bg,
         brand.scale,
-        brand.recolorBarfootToWhite
+        brand.recolorBarfootToWhite,
+        markLoaded
       );
       return new THREE.MeshStandardMaterial({
         map: texture,
@@ -289,6 +294,15 @@ const TechStack = () => {
       });
     });
   }, []);
+
+  // Wait for both WebGL canvas creation & all 6 brand textures, plus a brief settle beat
+  useEffect(() => {
+    if (!texturesDone || !canvasReady) return;
+    const timer = setTimeout(() => {
+      setBrandsReady(true);
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [texturesDone, canvasReady, setBrandsReady]);
 
   useEffect(() => {
     return () => {
@@ -304,7 +318,7 @@ const TechStack = () => {
       <h2>Brands I Worked With</h2>
 
       <Canvas
-        dpr={[1, 1.5]}
+        dpr={[0.75, 1.0]}
         frameloop={isActive ? "always" : "demand"}
         gl={{
           alpha: true,
@@ -314,15 +328,18 @@ const TechStack = () => {
           powerPreference: "high-performance",
         }}
         camera={{ position: [0, 0, 20], fov: 32.5, near: 1, far: 100 }}
-        onCreated={(state) => (state.gl.toneMappingExposure = 1.25)}
+        onCreated={(state) => {
+          state.gl.toneMappingExposure = 1.25;
+          setCanvasReady(true);
+        }}
         className="tech-canvas"
       >
         <ambientLight intensity={0.95} />
         <directionalLight position={[8, 12, 14]} intensity={1.8} color="#ffffff" />
         <directionalLight position={[-10, -4, -6]} intensity={0.9} color="#c7a9ff" />
-        <Physics gravity={[0, 0, 0]}>
+        <Physics gravity={[0, 0, 0]} paused={!isActive}>
           <Pointer isActive={isActive} />
-          {spheres.slice(0, visibleCount).map((props, i) => (
+          {spheres.map((props, i) => (
             <SphereGeo
               key={i}
               scale={props.scale}
