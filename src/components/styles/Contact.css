@@ -87,10 +87,19 @@ a.contact-social {
   }
   .contact-section {
     margin-top: 0;
-    padding-top: 60px;
-    padding-bottom: 50px;
+    padding: 72px 0 96px;
+    box-sizing: border-box;
   }
   .contact-container {
-    width: calc(100% - 25px);
+    width: var(--cWidth);
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .contact-section h3 {
+    font-size: 36px;
+    margin-bottom: 8px;
+  }
+  .contact-box a {
+    overflow-wrap: anywhere;
   }
 }

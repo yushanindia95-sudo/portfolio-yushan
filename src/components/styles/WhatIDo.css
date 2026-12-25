@@ -290,6 +290,7 @@
     padding-bottom: 50px;
   }
   .what-box-in {
+    display: flex;
     height: 500px;
     margin-left: -50px;
   }
@@ -316,11 +317,13 @@
 @media only screen and (max-width: 900px) {
   .whatIDO {
     flex-direction: column;
+    padding: 56px 0 64px;
+    box-sizing: border-box;
   }
   .what-box h2 {
-    margin: 50px 0;
-    font-size: 55px;
-    line-height: 53px;
+    margin: 32px 0 36px;
+    font-size: 52px;
+    line-height: 50px;
   }
   .what-box:first-child {
     justify-content: left;
@@ -329,9 +332,10 @@
     height: 500px;
   }
   .what-box {
-    width: 500px;
-    max-width: calc(100% - 50px);
+    width: 100%;
+    max-width: 500px;
     margin: auto;
+    box-sizing: border-box;
   }
   .what-content {
     width: 100%;
@@ -377,12 +381,33 @@
 @media only screen and (max-width: 550px) {
   .whatIDO {
     place-items: inherit;
-    align-items: start;
-    justify-content: left;
+    align-items: stretch;
+    justify-content: center;
+    padding: 56px 0 64px;
   }
   .what-box {
-    max-width: calc(100% - 25px);
-    margin: 0;
+    width: 100%;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 0 2px;
+    box-sizing: border-box;
+  }
+  .what-box h2 {
+    font-size: 46px;
+    line-height: 46px;
+    margin: 24px 0 32px;
+  }
+  .what-content {
+    padding: 26px 22px;
+  }
+  .what-noTouch:hover,
+  .what-content-active {
+    padding: 18px 22px;
+  }
+  .what-noTouch:hover ~ .what-content,
+  .what-box-in:hover .what-noTouch:not(:hover),
+  .what-content.what-sibling {
+    padding: 10px 22px;
   }
 }
 @media only screen and (min-width: 1950px) {

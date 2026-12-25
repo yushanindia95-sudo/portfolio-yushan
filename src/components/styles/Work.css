@@ -304,13 +304,23 @@
   color: var(--accentColor);
 }
 
-/* Pagination dots below stage */
+/* Pagination dots (+ mobile bottom Prev/Next buttons) below stage */
+.work-footer-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 28px;
+}
+.work-footer-nav-btn {
+  display: none;
+}
 .work-dots {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  margin-top: 28px;
+  margin-top: 0;
 }
 .work-dot {
   width: 10px;
@@ -397,17 +407,79 @@
 }
 
 @media only screen and (max-width: 620px) {
+  .work-section {
+    padding: 68px 0 88px;
+    margin-top: 24px;
+  }
+  .work-header {
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .work-section h2 {
+    font-size: 32px;
+    white-space: nowrap;
+  }
+  .work-header-right {
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .work-header .work-nav {
+    display: none;
+  }
+  .work-counter {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .work-footer-controls {
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 16px;
+    padding: 0 2px 12px;
+  }
+  .work-footer-nav-btn {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+  .work-dots {
+    gap: 7px;
+    flex-wrap: nowrap;
+    margin-top: 0;
+    padding-bottom: 0;
+  }
+  .work-dot {
+    width: 8px;
+    height: 8px;
+  }
+  .work-dot.is-current {
+    width: 24px;
+  }
   .work-single {
     flex-direction: column;
     align-items: flex-start;
-    padding: 28px 6px;
-    gap: 24px;
+    padding: 20px 2px 22px;
+    gap: 18px;
   }
   .work-info {
     max-width: 100%;
   }
+  .work-meta-top {
+    gap: 12px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .work-title-text {
+    font-size: 24px;
+    margin-bottom: 10px;
+  }
+  .work-desc {
+    margin-bottom: 16px;
+  }
   .work-media-portrait {
-    width: min(250px, 74vw);
+    width: min(268px, 78vw);
     height: auto;
     aspect-ratio: 9 / 16;
     align-self: center;
@@ -416,5 +488,13 @@
     width: 100%;
     max-width: 100%;
     aspect-ratio: 4096 / 2160;
+  }
+  .work-media-landscape .work-mute-btn {
+    top: auto;
+    bottom: 52px;
+    left: 10px;
+    width: 32px;
+    height: 32px;
+    font-size: 16px;
   }
 }

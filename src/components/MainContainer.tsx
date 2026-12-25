@@ -4,6 +4,7 @@ import Career from "./Career";
 import Contact from "./Contact";
 import Cursor from "./Cursor";
 import Landing from "./Landing";
+import MobileBrands from "./MobileBrands";
 import Navbar from "./Navbar";
 import SocialIcons from "./SocialIcons";
 import TechStack from "./TechStack";
@@ -51,7 +52,7 @@ const MainContainer = ({ children }: PropsWithChildren) => {
             <WhatIDo />
             <Career />
             <Work />
-            {isDesktopView && <TechStack />}
+            {isDesktopView ? <TechStack /> : <MobileBrands />}
             <Contact />
           </div>
         </div>

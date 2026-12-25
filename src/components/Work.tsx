@@ -53,20 +53,6 @@ const projects: VideoProject[] = [
   },
   {
     id: 3,
-    title: "8 Legal Notices — Full Story",
-    category: "Long-Form Infotainment",
-    duration: "5:31",
-    format: "4K Widescreen",
-    resolution: "4096×2160",
-    orientation: "landscape",
-    video: "/videos/3.mp4",
-    driveId: "1PMo9_aFijljzpS0CBfUzk1Rwa4v1M_9A",
-    description:
-      "Full 4K studio-shot narrative featuring animated kinetic typography, bold stat callouts, and tension-building pacing across a 5.5-minute deep dive.",
-    tools: ["Premiere Pro", "After Effects", "Motion Graphics"],
-  },
-  {
-    id: 4,
     title: "Super Baby — Sci-Fi Explainer",
     category: "Infotainment · Motion Design",
     duration: "1:19",
@@ -80,7 +66,7 @@ const projects: VideoProject[] = [
     tools: ["After Effects", "Compositing", "Sound Design"],
   },
   {
-    id: 5,
+    id: 4,
     title: "Fundmaster: First Home Buyer",
     category: "Mortgage Advisor · Story Edit",
     duration: "2:09",
@@ -94,7 +80,7 @@ const projects: VideoProject[] = [
     tools: ["Premiere Pro", "Animated Captions", "Storytelling"],
   },
   {
-    id: 6,
+    id: 5,
     title: "Fundmaster: Mortgage Explained",
     category: "Mortgage Advisor · Reel",
     duration: "0:57",
@@ -108,7 +94,7 @@ const projects: VideoProject[] = [
     tools: ["Premiere Pro", "After Effects", "Pacing & Cuts"],
   },
   {
-    id: 7,
+    id: 6,
     title: "Fundmaster: Skyline Feature",
     category: "Brand Story · 4K Vertical",
     duration: "0:45",
@@ -122,7 +108,7 @@ const projects: VideoProject[] = [
     tools: ["Premiere Pro", "Color Grading", "4K Workflow"],
   },
   {
-    id: 8,
+    id: 7,
     title: "Long-Term Strategy for 2026",
     category: "Mortgage Advisor · Strategy",
     duration: "1:30",
@@ -136,7 +122,7 @@ const projects: VideoProject[] = [
     tools: ["Premiere Pro", "Animated Captions", "Sound Design"],
   },
   {
-    id: 9,
+    id: 8,
     title: "Barfoot & Thompson Spotlight",
     category: "Real Estate · Co-Brand Feature",
     duration: "1:40",
@@ -148,6 +134,20 @@ const projects: VideoProject[] = [
     description:
       "Co-branded outdoor real estate feature starring Aman Badesha and Rajat Agarwal with bold lower-third name titles, clean cuts, and polished audio.",
     tools: ["Premiere Pro", "After Effects", "Title Design"],
+  },
+  {
+    id: 9,
+    title: "8 Legal Notices — Full Story",
+    category: "Long-Form Infotainment",
+    duration: "5:31",
+    format: "4K Widescreen",
+    resolution: "4096×2160",
+    orientation: "landscape",
+    video: "/videos/3.mp4",
+    driveId: "1PMo9_aFijljzpS0CBfUzk1Rwa4v1M_9A",
+    description:
+      "Full 4K studio-shot narrative featuring animated kinetic typography, bold stat callouts, and tension-building pacing across a 5.5-minute deep dive.",
+    tools: ["Premiere Pro", "After Effects", "Motion Graphics"],
   },
 ];
 
@@ -347,19 +347,41 @@ const Work = () => {
       </div>
 
       <div className="work-container section-container">
-        <div className="work-dots" role="tablist" aria-label="Projects">
-          {projects.map((project, idx) => (
-            <button
-              key={project.id}
-              type="button"
-              role="tab"
-              aria-selected={idx === activeIndex}
-              aria-label={`Project ${project.id}: ${project.title}`}
-              className={`work-dot${idx === activeIndex ? " is-current" : ""}`}
-              onClick={() => goTo(idx)}
-              data-cursor="disable"
-            />
-          ))}
+        <div className="work-footer-controls">
+          <button
+            type="button"
+            className="work-nav-btn work-footer-nav-btn"
+            onClick={() => goTo(activeIndex - 1)}
+            aria-label="Previous project"
+            data-cursor="disable"
+          >
+            <MdArrowBack />
+          </button>
+
+          <div className="work-dots" role="tablist" aria-label="Projects">
+            {projects.map((project, idx) => (
+              <button
+                key={project.id}
+                type="button"
+                role="tab"
+                aria-selected={idx === activeIndex}
+                aria-label={`Project ${project.id}: ${project.title}`}
+                className={`work-dot${idx === activeIndex ? " is-current" : ""}`}
+                onClick={() => goTo(idx)}
+                data-cursor="disable"
+              />
+            ))}
+          </div>
+
+          <button
+            type="button"
+            className="work-nav-btn work-footer-nav-btn"
+            onClick={() => goTo(activeIndex + 1)}
+            aria-label="Next project"
+            data-cursor="disable"
+          >
+            <MdArrowForward />
+          </button>
         </div>
       </div>
     </section>

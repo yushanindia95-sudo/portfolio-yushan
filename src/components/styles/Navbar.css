@@ -3,7 +3,8 @@
   max-width: var(--cMaxWidth);
   width: var(--cWidth);
   justify-content: space-between;
-  padding: 20px 0px;
+  align-items: center;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 0px 16px;
   margin-bottom: -100px;
   box-sizing: border-box;
   position: fixed;
@@ -12,21 +13,38 @@
   top: 0;
   z-index: 9999;
 }
+.header::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100vw;
+  height: 82px;
+  background: linear-gradient(
+    180deg,
+    rgba(11, 8, 12, 0.94) 0%,
+    rgba(11, 8, 12, 0.65) 65%,
+    rgba(11, 8, 12, 0) 100%
+  );
+  pointer-events: none;
+  z-index: -1;
+}
 .header ul {
-  font-size: 12px;
+  font-size: 11px;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   margin: 0;
   padding: 0;
   list-style: none;
-  column-gap: 40px;
+  column-gap: 18px;
   row-gap: 8px;
-  align-items: end;
+  align-items: center;
 }
 .header ul li {
   margin-left: 0px;
   letter-spacing: 1px;
-  color: #ccc;
+  color: #eae5ec;
   font-weight: 600;
   cursor: pointer;
 }
