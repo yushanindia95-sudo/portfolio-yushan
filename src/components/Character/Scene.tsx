@@ -42,7 +42,7 @@ const Scene = () => {
     });
     renderer.setSize(container.width, container.height);
     // Cap pixel ratio to keep startup and animation smooth on high-DPI displays
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1;
     containerEl.appendChild(renderer.domElement);
@@ -162,6 +162,11 @@ const Scene = () => {
       rafId = requestAnimationFrame(animate);
       // Clamp delta so initial stalls or tab switches never jump the character
       const delta = Math.min(clock.getDelta(), 0.05);
+      // Pause hero 3D rendering when scrolled completely off-screen (saves 100% GPU for Work & Brands sections!)
+      const charBounds = containerEl.getBoundingClientRect();
+      if (charBounds.bottom <= -40) {
+        return;
+      }
       // Update mixer FIRST so body/arms/blink stay synced
       if (mixer) {
         mixer.update(delta);

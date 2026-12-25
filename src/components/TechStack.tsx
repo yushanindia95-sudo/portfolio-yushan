@@ -2,12 +2,10 @@ import * as THREE from "three";
 import { useRef, useMemo, useState, useEffect } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment } from "@react-three/drei";
-import { EffectComposer, N8AO } from "@react-three/postprocessing";
 import {
   BallCollider,
   Physics,
   RigidBody,
-  CylinderCollider,
   RapierRigidBody,
 } from "@react-three/rapier";
 
@@ -68,18 +66,21 @@ function recolorBarfootLogo(img: HTMLImageElement): HTMLCanvasElement {
   const imgData = octx.getImageData(0, 0, off.width, off.height);
   const d = imgData.data;
 
-  // Target brand navy for the text on white ball
-  const textR = 0x13, textG = 0x34, textB = 0x70;
-  // Approximate original background navy (#133470)
-  const bgR = 19, bgG = 52, bgB = 112;
+  const textR = 0x13,
+    textG = 0x34,
+    textB = 0x70;
+  const bgR = 19,
+    bgG = 52,
+    bgB = 112;
+  const maxDist = Math.hypot(255 - bgR, 255 - bgG, 255 - bgB);
 
   for (let i = 0; i < d.length; i += 4) {
-    const r = d[i], g = d[i + 1], b = d[i + 2];
+    const r = d[i],
+      g = d[i + 1],
+      b = d[i + 2];
 
-    // Detect yellow/gold '&' pixels (warm hue: R & G much higher than B)
     const yellowness = Math.min(r, g) - b;
     if (yellowness > 55) {
-      // Blend anti-aliased edge cleanly against white
       const t = Math.min(1, Math.max(0, (yellowness - 55) / 80));
       d[i] = Math.round(255 * (1 - t) + r * t);
       d[i + 1] = Math.round(255 * (1 - t) + g * t);
@@ -87,12 +88,9 @@ function recolorBarfootLogo(img: HTMLImageElement): HTMLCanvasElement {
       continue;
     }
 
-    // For background->text pixels, compute luminance blend factor (0 = navy bg, 1 = white text)
     const distToBg = Math.hypot(r - bgR, g - bgG, b - bgB);
-    const maxDist = Math.hypot(255 - bgR, 255 - bgG, 255 - bgB);
     const t = Math.min(1, Math.max(0, distToBg / maxDist));
 
-    // Map bg (t=0) -> white (255,255,255), text (t=1) -> brand navy (#133470)
     d[i] = Math.round(255 + (textR - 255) * t);
     d[i + 1] = Math.round(255 + (textG - 255) * t);
     d[i + 2] = Math.round(255 + (textB - 255) * t);
@@ -103,7 +101,6 @@ function recolorBarfootLogo(img: HTMLImageElement): HTMLCanvasElement {
 }
 
 // Build a crisp 2:1 equirectangular canvas texture with each logo placed twice side-by-side
-// (matching the original sphere UV layout so logos stay legible from every angle)
 function createBrandSphereTexture(
   src: string,
   bg: string,
@@ -143,7 +140,6 @@ function createBrandSphereTexture(
     const drawH = srcH * ratio;
     const y = (height - drawH) / 2;
 
-    // Place twice around the equator (25% and 75%) so the logo always faces the viewer
     ctx.drawImage(drawSource, width * 0.25 - drawW / 2, y, drawW, drawH);
     ctx.drawImage(drawSource, width * 0.75 - drawW / 2, y, drawW, drawH);
     texture.needsUpdate = true;
@@ -153,44 +149,44 @@ function createBrandSphereTexture(
   return texture;
 }
 
-const sphereGeometry = new THREE.SphereGeometry(1, 28, 28);
+const sphereGeometry = new THREE.SphereGeometry(1, 24, 24);
 
-const spheres = [...Array(30)].map((_, i) => ({
-  scale: [0.78, 1, 0.85, 1, 1][i % 5],
+// 24 spheres = 4 crisp spheres per brand (balanced cluster, much smoother physics!)
+const spheres = [...Array(24)].map((_, i) => ({
+  scale: [0.85, 1.05, 0.9, 1.0][i % 4],
+  startPos: [
+    ((i % 6) - 2.5) * 2.4 + (Math.random() - 0.5) * 0.8,
+    (Math.floor(i / 6) - 1.5) * 2.2 - 1.2 + (Math.random() - 0.5) * 0.6,
+    (Math.random() - 0.5) * 2.5,
+  ] as [number, number, number],
 }));
 
+// Reusable scratch vectors (zero per-frame allocations / GC stutter!)
+const _impulse = new THREE.Vector3();
+const _target = new THREE.Vector3();
+
 type SphereProps = {
-  vec?: THREE.Vector3;
   scale: number;
-  r?: typeof THREE.MathUtils.randFloatSpread;
-  material: THREE.MeshPhysicalMaterial;
+  startPos: [number, number, number];
+  material: THREE.MeshStandardMaterial;
   isActive: boolean;
 };
 
-function SphereGeo({
-  vec = new THREE.Vector3(),
-  scale,
-  r = THREE.MathUtils.randFloatSpread,
-  material,
-  isActive,
-}: SphereProps) {
+function SphereGeo({ scale, startPos, material, isActive }: SphereProps) {
   const api = useRef<RapierRigidBody | null>(null);
 
   useFrame((_state, delta) => {
     if (!isActive || !api.current) return;
-    delta = Math.min(0.1, delta);
-    const impulse = vec
-      .copy(api.current.translation())
-      .normalize()
-      .multiply(
-        new THREE.Vector3(
-          -50 * delta * scale,
-          -150 * delta * scale,
-          -50 * delta * scale
-        )
-      );
-
-    api.current.applyImpulse(impulse, true);
+    const dt = Math.min(0.05, delta);
+    const t = api.current.translation();
+    const len = Math.hypot(t.x, t.y, t.z) || 1;
+    // Exact silky radial pull matching the original fluid physics feel (zero GC allocations!)
+    _impulse.set(
+      (t.x / len) * -50 * dt * scale,
+      (t.y / len) * -150 * dt * scale,
+      (t.z / len) * -50 * dt * scale
+    );
+    api.current.applyImpulse(_impulse, true);
   });
 
   return (
@@ -198,47 +194,40 @@ function SphereGeo({
       linearDamping={0.75}
       angularDamping={0.15}
       friction={0.2}
-      position={[r(16), r(12) - 8, r(8) - 4]}
+      position={startPos}
       ref={api}
       colliders={false}
     >
       <BallCollider args={[scale]} />
-      <CylinderCollider
-        rotation={[Math.PI / 2, 0, 0]}
-        position={[0, 0, 1.2 * scale]}
-        args={[0.15 * scale, 0.275 * scale]}
-      />
       <mesh
-        castShadow
-        receiveShadow
         scale={scale}
         geometry={sphereGeometry}
         material={material}
-        rotation={[0.3, 1, 1]}
+        rotation={[0.25, 0.9, 0.2]}
       />
     </RigidBody>
   );
 }
 
 type PointerProps = {
-  vec?: THREE.Vector3;
   isActive: boolean;
 };
 
-function Pointer({ vec = new THREE.Vector3(), isActive }: PointerProps) {
+const _pointerLerp = new THREE.Vector3();
+
+function Pointer({ isActive }: PointerProps) {
   const ref = useRef<RapierRigidBody>(null);
 
   useFrame(({ pointer, viewport }) => {
-    if (!isActive) return;
-    const targetVec = vec.lerp(
-      new THREE.Vector3(
-        (pointer.x * viewport.width) / 2,
-        (pointer.y * viewport.height) / 2,
-        0
-      ),
-      0.2
+    if (!isActive || !ref.current) return;
+    _target.set(
+      (pointer.x * viewport.width) / 2,
+      (pointer.y * viewport.height) / 2,
+      0
     );
-    ref.current?.setNextKinematicTranslation(targetVec);
+    // Smooth lerp so cursor pushes spheres fluidly instead of teleporting into them
+    _pointerLerp.lerp(_target, 0.2);
+    ref.current.setNextKinematicTranslation(_pointerLerp);
   });
 
   return (
@@ -255,8 +244,10 @@ function Pointer({ vec = new THREE.Vector3(), isActive }: PointerProps) {
 
 const TechStack = () => {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  // Start active immediately once lazy-mounted so balls ALWAYS animate into view without requiring another scroll event
+  // Start active immediately once lazy-mounted so balls always show on Vercel without extra scrolling
   const [isActive, setIsActive] = useState(true);
+  // Spawn spheres 1-by-1 so entering the section never causes a physics/GPU spike
+  const [visibleCount, setVisibleCount] = useState(1);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -265,11 +256,21 @@ const TechStack = () => {
       (entries) => {
         setIsActive(entries.some((entry) => entry.isIntersecting));
       },
-      { rootMargin: "250px 0px" }
+      { rootMargin: "200px 0px" }
     );
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+
+  // Progressively add 1 ball every 110ms while active until all spheres are loaded
+  useEffect(() => {
+    if (!isActive || visibleCount >= spheres.length) return;
+    const timer = setTimeout(() => {
+      setVisibleCount((prev) => Math.min(spheres.length, prev + 1));
+    }, 110);
+    return () => clearTimeout(timer);
+  }, [isActive, visibleCount]);
+
   const materials = useMemo(() => {
     return brands.map((brand) => {
       const texture = createBrandSphereTexture(
@@ -278,14 +279,13 @@ const TechStack = () => {
         brand.scale,
         brand.recolorBarfootToWhite
       );
-      return new THREE.MeshPhysicalMaterial({
+      return new THREE.MeshStandardMaterial({
         map: texture,
         emissive: "#ffffff",
         emissiveMap: texture,
-        emissiveIntensity: 0.26,
-        metalness: 0.25,
-        roughness: 0.75,
-        clearcoat: 0.18,
+        emissiveIntensity: 0.22,
+        metalness: 0.08,
+        roughness: 0.38,
       });
     });
   }, []);
@@ -304,28 +304,29 @@ const TechStack = () => {
       <h2>Brands I Worked With</h2>
 
       <Canvas
-        shadows
-        gl={{ alpha: true, stencil: false, depth: false, antialias: false }}
+        dpr={[1, 1.5]}
+        frameloop={isActive ? "always" : "demand"}
+        gl={{
+          alpha: true,
+          stencil: false,
+          depth: true,
+          antialias: true,
+          powerPreference: "high-performance",
+        }}
         camera={{ position: [0, 0, 20], fov: 32.5, near: 1, far: 100 }}
-        onCreated={(state) => (state.gl.toneMappingExposure = 1.5)}
+        onCreated={(state) => (state.gl.toneMappingExposure = 1.25)}
         className="tech-canvas"
       >
-        <ambientLight intensity={1} />
-        <spotLight
-          position={[20, 20, 25]}
-          penumbra={1}
-          angle={0.2}
-          color="white"
-          castShadow
-          shadow-mapSize={[512, 512]}
-        />
-        <directionalLight position={[0, 5, -4]} intensity={2} />
+        <ambientLight intensity={0.95} />
+        <directionalLight position={[8, 12, 14]} intensity={1.8} color="#ffffff" />
+        <directionalLight position={[-10, -4, -6]} intensity={0.9} color="#c7a9ff" />
         <Physics gravity={[0, 0, 0]}>
           <Pointer isActive={isActive} />
-          {spheres.map((props, i) => (
+          {spheres.slice(0, visibleCount).map((props, i) => (
             <SphereGeo
               key={i}
-              {...props}
+              scale={props.scale}
+              startPos={props.startPos}
               material={materials[i % materials.length]}
               isActive={isActive}
             />
@@ -333,12 +334,9 @@ const TechStack = () => {
         </Physics>
         <Environment
           files="/models/char_enviorment.hdr"
-          environmentIntensity={0.5}
+          environmentIntensity={0.45}
           environmentRotation={[0, 4, 2]}
         />
-        <EffectComposer enableNormalPass={false}>
-          <N8AO color="#0f002c" aoRadius={2} intensity={1.15} />
-        </EffectComposer>
       </Canvas>
     </div>
   );

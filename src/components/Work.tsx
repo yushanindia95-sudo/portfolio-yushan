@@ -329,7 +329,7 @@ const Work = () => {
                 loop
                 playsInline
                 controls
-                preload="auto"
+                preload={isInView ? "auto" : "metadata"}
                 data-cursor="disable"
               />
               <button
