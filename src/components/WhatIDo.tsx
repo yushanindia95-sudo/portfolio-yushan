@@ -87,24 +87,24 @@ const WhatIDo = () => {
             <div className="what-corner"></div>
 
             <div className="what-content-in">
-              <h3>DEVELOP</h3>
-              <h4>Description</h4>
+              <h3>VIDEO EDITOR</h3>
+              <h4>Cuts, Pacing &amp; Storytelling</h4>
               <p>
-                Lorem ipsum dolor sit amet consectetur adipisicing elit. Quas
-                quia aliquid laboriosam ducimus sit molestiae.
+                Crafting retention-driven edits for infotainment, mortgage
+                advisors, and event highlights—turning raw footage into stories
+                people actually feel.
               </p>
-              <h5>Skillset & tools</h5>
+              <h5>Skillset &amp; tools</h5>
               <div className="what-content-flex">
-                <div className="what-tags">JavaScript</div>
-                <div className="what-tags">TypeScript</div>
-                <div className="what-tags">Three.js</div>
-                <div className="what-tags">React</div>
-                <div className="what-tags">Css</div>
-                <div className="what-tags">Node.js</div>
-                <div className="what-tags">Next.js</div>
-                <div className="what-tags">Express.js</div>
-                <div className="what-tags">PHP</div>
-                <div className="what-tags">MySql</div>
+                <div className="what-tags">Storytelling</div>
+                <div className="what-tags">Premiere Pro</div>
+                <div className="what-tags">Pacing &amp; Cuts</div>
+                <div className="what-tags">Sound Design</div>
+                <div className="what-tags">Color Grading</div>
+                <div className="what-tags">Event Highlights</div>
+                <div className="what-tags">Infotainment</div>
+                <div className="what-tags">Short-Form Reels</div>
+                <div className="what-tags">YouTube Editing</div>
               </div>
               <div className="what-arrow"></div>
             </div>
@@ -128,22 +128,23 @@ const WhatIDo = () => {
             </div>
             <div className="what-corner"></div>
             <div className="what-content-in">
-              <h3>DESIGN</h3>
-              <h4>Description</h4>
+              <h3>MOTION DESIGN</h3>
+              <h4>Graphics, Titles &amp; Visual Flow</h4>
               <p>
-                Lorem ipsum dolor sit amet consectetur adipisicing elit. Quas
-                quia aliquid laboriosam ducimus sit molestiae
+                Designing crisp kinetic typography, dynamic callouts, and
+                seamless animated transitions that keep viewers hooked from the
+                very first frame.
               </p>
-              <h5>Skillset & tools</h5>
+              <h5>Skillset &amp; tools</h5>
               <div className="what-content-flex">
-                <div className="what-tags">Blender</div>
-                <div className="what-tags">Zbrush</div>
-                <div className="what-tags">UI Design</div>
-                <div className="what-tags">Motion</div>
-                <div className="what-tags">Rigging</div>
-                <div className="what-tags">3D Animation</div>
-                <div className="what-tags">Character Design</div>
-                <div className="what-tags">Modelling</div>
+                <div className="what-tags">Adobe After Effects</div>
+                <div className="what-tags">Motion Design</div>
+                <div className="what-tags">Kinetic Typography</div>
+                <div className="what-tags">Visual Storytelling</div>
+                <div className="what-tags">Keyframing</div>
+                <div className="what-tags">Animated Captions</div>
+                <div className="what-tags">Transitions</div>
+                <div className="what-tags">Compositing</div>
               </div>
               <div className="what-arrow"></div>
             </div>

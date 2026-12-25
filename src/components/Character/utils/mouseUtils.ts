@@ -40,15 +40,22 @@ export const handleHeadRotation = (
   mouseY: number,
   interpolationX: number,
   interpolationY: number,
-  lerp: (x: number, y: number, t: number) => number
+  lerp: (x: number, y: number, t: number) => number,
+  delta = 1 / 60
 ) => {
   if (!headBone) return;
+  // Frame-rate independent damping so head rotation stays smooth at 30/60/120/144fps
+  const smoothFactor = (rate: number) =>
+    1 - Math.pow(1 - Math.min(Math.max(rate, 0.001), 0.99), Math.min(delta, 0.05) * 60);
+
   if (window.scrollY < 200) {
     const maxRotation = Math.PI / 6;
+    const tY = smoothFactor(interpolationY);
+    const tX = smoothFactor(interpolationX);
     headBone.rotation.y = lerp(
       headBone.rotation.y,
       mouseX * maxRotation,
-      interpolationY
+      tY
     );
     let minRotationX = -0.3;
     let maxRotationX = 0.4;
@@ -57,26 +64,27 @@ export const handleHeadRotation = (
         headBone.rotation.x = lerp(
           headBone.rotation.x,
           -mouseY - 0.5 * maxRotation,
-          interpolationX
+          tX
         );
       } else {
         headBone.rotation.x = lerp(
           headBone.rotation.x,
           -maxRotation - 0.5 * maxRotation,
-          interpolationX
+          tX
         );
       }
     } else {
       headBone.rotation.x = lerp(
         headBone.rotation.x,
         -minRotationX - 0.5 * maxRotation,
-        interpolationX
+        tX
       );
     }
   } else {
     if (window.innerWidth > 1024) {
-      headBone.rotation.x = lerp(headBone.rotation.x, -0.4, 0.03);
-      headBone.rotation.y = lerp(headBone.rotation.y, -0.3, 0.03);
+      const tScroll = smoothFactor(0.03);
+      headBone.rotation.x = lerp(headBone.rotation.x, -0.4, tScroll);
+      headBone.rotation.y = lerp(headBone.rotation.y, -0.3, tScroll);
     }
   }
 };

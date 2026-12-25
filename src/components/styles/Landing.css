@@ -209,6 +209,7 @@
   position: relative;
   display: flex;
   flex-wrap: nowrap;
+  white-space: nowrap;
   text-transform: uppercase;
   letter-spacing: 2px;
 }
@@ -281,14 +282,16 @@ h2.landing-info-h2 {
     line-height: 35px;
   }
   .landing-info h3 {
-    font-size: 25px;
+    font-size: 24px;
   }
   .landing-info h2 {
-    font-size: 45px;
-    line-height: 42px;
+    font-size: 32px;
+    line-height: 36px;
+    margin-top: -12px;
+    margin-left: 14px;
   }
   h2.landing-info-h2 {
-    font-size: 55px;
+    font-size: 38px;
   }
 }
 @media screen and (min-width: 1025px) {
@@ -316,7 +319,7 @@ h2.landing-info-h2 {
     text-align: left;
     transform: translate(0%, -50%);
     right: auto;
-    left: 66%;
+    left: 64%;
   }
 }
 @media screen and (min-width: 1200px) {
@@ -334,7 +337,7 @@ h2.landing-info-h2 {
     text-align: left;
     transform: translate(0%, -50%);
     right: auto;
-    left: 70%;
+    left: 67.5%;
   }
 }
 @media screen and (min-width: 1600px) {
@@ -346,13 +349,15 @@ h2.landing-info-h2 {
     line-height: 55px;
   }
   .landing-info h3 {
-    font-size: 35px;
+    font-size: 32px;
   }
   .landing-info h2 {
-    font-size: 65px;
-    line-height: 62px;
+    font-size: 46px;
+    line-height: 50px;
+    margin-top: -16px;
+    margin-left: 18px;
   }
   h2.landing-info-h2 {
-    font-size: 75px;
+    font-size: 54px;
   }
 }

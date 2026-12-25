@@ -15,19 +15,31 @@ const setLighting = (scene: THREE.Scene) => {
 
   const pointLight = new THREE.PointLight(0xc2a4ff, 0, 100, 3);
   pointLight.position.set(3, 12, 4);
-  pointLight.castShadow = true;
+  pointLight.castShadow = false;
   scene.add(pointLight);
 
-  new RGBELoader()
-    .setPath("/models/")
-    .load("char_enviorment.hdr", function (texture) {
-      texture.mapping = THREE.EquirectangularReflectionMapping;
-      scene.environment = texture;
-      scene.environmentIntensity = 0;
-      scene.environmentRotation.set(5.76, 85.85, 1);
-    });
+  const envReady = new Promise<void>((resolve) => {
+    new RGBELoader()
+      .setPath("/models/")
+      .load(
+        "char_enviorment.hdr",
+        function (texture) {
+          texture.mapping = THREE.EquirectangularReflectionMapping;
+          scene.environment = texture;
+          scene.environmentIntensity = 0;
+          scene.environmentRotation.set(5.76, 85.85, 1);
+          resolve();
+        },
+        undefined,
+        () => resolve()
+      );
+  });
 
   function setPointLight(screenLight: any) {
+    if (!screenLight?.material) {
+      pointLight.intensity = 0;
+      return;
+    }
     if (screenLight.material.opacity > 0.9) {
       pointLight.intensity = screenLight.material.emissiveIntensity * 20;
     } else {
@@ -55,7 +67,7 @@ const setLighting = (scene: THREE.Scene) => {
     });
   }
 
-  return { setPointLight, turnOnLights };
+  return { setPointLight, turnOnLights, envReady };
 };
 
 export default setLighting;

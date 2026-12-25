@@ -9,29 +9,50 @@ const Loading = ({ percent }: { percent: number }) => {
   const [loaded, setLoaded] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
   const [clicked, setClicked] = useState(false);
-
-  if (percent >= 100) {
-    setTimeout(() => {
-      setLoaded(true);
-      setTimeout(() => {
-        setIsLoaded(true);
-      }, 1000);
-    }, 600);
-  }
+  const [fading, setFading] = useState(false);
 
   useEffect(() => {
+    if (percent < 100) return;
+    let innerTimer: ReturnType<typeof setTimeout> | undefined;
+    const outerTimer = setTimeout(() => {
+      setLoaded(true);
+      innerTimer = setTimeout(() => {
+        setIsLoaded(true);
+      }, 700);
+    }, 350);
+    return () => {
+      clearTimeout(outerTimer);
+      if (innerTimer) clearTimeout(innerTimer);
+    };
+  }, [percent]);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    let cancelled = false;
+    let fadeTimer: ReturnType<typeof setTimeout> | undefined;
+    let doneTimer: ReturnType<typeof setTimeout> | undefined;
     import("./utils/initialFX").then((module) => {
-      if (isLoaded) {
-        setClicked(true);
-        setTimeout(() => {
-          if (module.initialFX) {
-            module.initialFX();
-          }
-          setIsLoading(false);
-        }, 900);
-      }
+      if (cancelled) return;
+      setClicked(true);
+      // Start hero reveal smoothly right as the dark curtain fades away (zero snap!)
+      fadeTimer = setTimeout(() => {
+        if (cancelled) return;
+        setFading(true);
+        if (module.initialFX) {
+          module.initialFX();
+        }
+      }, 420);
+      doneTimer = setTimeout(() => {
+        if (cancelled) return;
+        setIsLoading(false);
+      }, 1050);
     });
-  }, [isLoaded]);
+    return () => {
+      cancelled = true;
+      if (fadeTimer) clearTimeout(fadeTimer);
+      if (doneTimer) clearTimeout(doneTimer);
+    };
+  }, [isLoaded, setIsLoading]);
 
   function handleMouseMove(e: React.MouseEvent<HTMLElement>) {
     const { currentTarget: target } = e;
@@ -44,11 +65,11 @@ const Loading = ({ percent }: { percent: number }) => {
 
   return (
     <>
-      <div className="loading-header">
+      <div className={`loading-header${fading ? " loading-header-out" : ""}`}>
         <a href="/#" className="loader-title" data-cursor="disable">
-          Logo
+          Yushan
         </a>
-        <div className={`loaderGame ${clicked && "loader-out"}`}>
+        <div className={`loaderGame${clicked ? " loader-out" : ""}`}>
           <div className="loaderGame-container">
             <div className="loaderGame-in">
               {[...Array(27)].map((_, index) => (
@@ -59,23 +80,27 @@ const Loading = ({ percent }: { percent: number }) => {
           </div>
         </div>
       </div>
-      <div className="loading-screen">
-        <div className="loading-marquee">
-          <Marquee>
-            <span> A Creative Developer</span> <span>A Creative Designer</span>
-            <span> A Creative Developer</span> <span>A Creative Designer</span>
+      <div className={`loading-screen${fading ? " loading-screen-out" : ""}`}>
+        <div
+          className={`loading-expand-bg${clicked ? " is-expanding" : ""}`}
+          aria-hidden="true"
+        />
+        <div className={`loading-marquee${clicked ? " marquee-out" : ""}`}>
+          <Marquee speed={55}>
+            <span> A Creative Video Editor</span> <span>A Motion Designer</span>
+            <span> A Creative Video Editor</span> <span>A Motion Designer</span>
           </Marquee>
         </div>
         <div
-          className={`loading-wrap ${clicked && "loading-clicked"}`}
-          onMouseMove={(e) => handleMouseMove(e)}
+          className={`loading-wrap${clicked ? " loading-clicked" : ""}`}
+          onMouseMove={handleMouseMove}
         >
           <div className="loading-hover"></div>
-          <div className={`loading-button ${loaded && "loading-complete"}`}>
+          <div className={`loading-button${loaded ? " loading-complete" : ""}`}>
             <div className="loading-container">
               <div className="loading-content">
                 <div className="loading-content-in">
-                  Loading <span>{percent}%</span>
+                  Loading <span>{Math.min(100, percent)}%</span>
                 </div>
               </div>
               <div className="loading-box"></div>

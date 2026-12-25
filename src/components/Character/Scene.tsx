@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import setCharacter from "./utils/character";
 import setLighting from "./utils/lighting";
@@ -19,131 +19,218 @@ const Scene = () => {
   const sceneRef = useRef(new THREE.Scene());
   const { setLoading } = useLoading();
 
-  const [character, setChar] = useState<THREE.Object3D | null>(null);
   useEffect(() => {
-    if (canvasDiv.current) {
-      let rect = canvasDiv.current.getBoundingClientRect();
-      let container = { width: rect.width, height: rect.height };
-      const aspect = container.width / container.height;
-      const scene = sceneRef.current;
+    const containerEl = canvasDiv.current;
+    if (!containerEl) return;
 
-      const renderer = new THREE.WebGLRenderer({
-        alpha: true,
-        antialias: true,
-      });
-      renderer.setSize(container.width, container.height);
-      renderer.setPixelRatio(window.devicePixelRatio);
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1;
-      canvasDiv.current.appendChild(renderer.domElement);
+    let isDisposed = false;
+    let rafId = 0;
+    let introTimer: ReturnType<typeof setTimeout> | undefined;
+    let animCleanup: (() => void) | undefined;
+    let loadedChar: THREE.Object3D | null = null;
+    let resizeHandler: (() => void) | undefined;
 
-      const camera = new THREE.PerspectiveCamera(14.5, aspect, 0.1, 1000);
-      camera.position.z = 10;
-      camera.position.set(0, 13.1, 24.7);
-      camera.zoom = 1.1;
-      camera.updateProjectionMatrix();
+    const rect = containerEl.getBoundingClientRect();
+    const container = { width: rect.width, height: rect.height };
+    const aspect = container.width / Math.max(container.height, 1);
+    const scene = sceneRef.current;
 
-      let headBone: THREE.Object3D | null = null;
-      let screenLight: any | null = null;
-      let mixer: THREE.AnimationMixer;
+    const renderer = new THREE.WebGLRenderer({
+      alpha: true,
+      antialias: true,
+      powerPreference: "high-performance",
+    });
+    renderer.setSize(container.width, container.height);
+    // Cap pixel ratio to keep startup and animation smooth on high-DPI displays
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1;
+    containerEl.appendChild(renderer.domElement);
 
-      const clock = new THREE.Clock();
+    const camera = new THREE.PerspectiveCamera(14.5, aspect, 0.1, 1000);
+    camera.position.set(0, 13.1, 24.7);
+    camera.zoom = 1.1;
+    camera.updateProjectionMatrix();
 
-      const light = setLighting(scene);
-      let progress = setProgress((value) => setLoading(value));
-      const { loadCharacter } = setCharacter(renderer, scene, camera);
+    let headBone: THREE.Object3D | null = null;
+    let screenLight: any | null = null;
+    let mixer: THREE.AnimationMixer | null = null;
+    let introStarted = false;
+    let introStartElapsed = 0;
+    let userMovedMouse = false;
+    let headBlend = 0;
+    const headBaseRot = { x: 0, y: 0 };
+    let headReady = false;
 
-      loadCharacter().then((gltf) => {
-        if (gltf) {
-          const animations = setAnimations(gltf);
-          hoverDivRef.current && animations.hover(gltf, hoverDivRef.current);
-          mixer = animations.mixer;
-          let character = gltf.scene;
-          setChar(character);
-          scene.add(character);
-          headBone = character.getObjectByName("spine006") || null;
-          screenLight = character.getObjectByName("screenlight") || null;
-          progress.loaded().then(() => {
-            setTimeout(() => {
-              light.turnOnLights();
-              animations.startIntro();
-            }, 2500);
-          });
-          window.addEventListener("resize", () =>
-            handleResize(renderer, camera, canvasDiv, character)
-          );
+    const clock = new THREE.Clock();
+
+    const light = setLighting(scene);
+    const progress = setProgress((value) => setLoading(value));
+    const { loadCharacter } = setCharacter(camera);
+
+    Promise.all([loadCharacter(() => isDisposed), light.envReady]).then(
+      async ([gltf]) => {
+        if (isDisposed || !gltf) return;
+
+        const animations = setAnimations(gltf);
+        animCleanup = animations.cleanup;
+        if (hoverDivRef.current) {
+          animations.hover(gltf, hoverDivRef.current);
         }
-      });
+        mixer = animations.mixer;
+        const character = gltf.scene;
+        loadedChar = character;
+        scene.add(character);
+        headBone = character.getObjectByName("spine006") || null;
+        screenLight = character.getObjectByName("screenlight") || null;
 
-      let mouse = { x: 0, y: 0 },
-        interpolation = { x: 0.1, y: 0.2 };
+        // Compile all shaders AFTER character, lights, and HDR environment are in the scene
+        try {
+          await renderer.compileAsync(scene, camera);
+        } catch {
+          renderer.compile(scene, camera);
+        }
+        if (isDisposed) return;
 
-      const onMouseMove = (event: MouseEvent) => {
-        handleMouseMove(event, (x, y) => (mouse = { x, y }));
-      };
-      let debounce: number | undefined;
-      const onTouchStart = (event: TouchEvent) => {
-        const element = event.target as HTMLElement;
-        debounce = setTimeout(() => {
-          element?.addEventListener("touchmove", (e: TouchEvent) =>
-            handleTouchMove(e, (x, y) => (mouse = { x, y }))
-          );
-        }, 200);
-      };
+        // Prime initial pose & warm up one render frame behind the loading screen
+        mixer.update(0);
+        renderer.render(scene, camera);
 
-      const onTouchEnd = () => {
-        handleTouchEnd((x, y, interpolationX, interpolationY) => {
-          mouse = { x, y };
-          interpolation = { x: interpolationX, y: interpolationY };
+        progress.loaded().then(() => {
+          if (isDisposed) return;
+          introTimer = setTimeout(() => {
+            if (isDisposed) return;
+            introStarted = true;
+            introStartElapsed = 0;
+            light.turnOnLights();
+            animations.startIntro();
+          }, 1550);
         });
-      };
 
-      document.addEventListener("mousemove", (event) => {
-        onMouseMove(event);
-      });
-      const landingDiv = document.getElementById("landingDiv");
-      if (landingDiv) {
-        landingDiv.addEventListener("touchstart", onTouchStart);
-        landingDiv.addEventListener("touchend", onTouchEnd);
+        resizeHandler = () => {
+          if (loadedChar) {
+            handleResize(renderer, camera, canvasDiv, loadedChar);
+          }
+        };
+        window.addEventListener("resize", resizeHandler);
       }
-      const animate = () => {
-        requestAnimationFrame(animate);
-        if (headBone) {
+    );
+
+    // Start tracking from bottom-center (matching the rising purple cursor ball!)
+    let mouse = { x: 0, y: -1.0 };
+    let interpolation = { x: 0.14, y: 0.22 };
+
+    const onMouseMove = (event: MouseEvent) => {
+      userMovedMouse = true;
+      handleMouseMove(event, (x, y) => {
+        mouse = { x, y };
+      });
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      handleTouchMove(e, (x, y) => {
+        mouse = { x, y };
+      });
+    };
+    let debounce: ReturnType<typeof setTimeout> | undefined;
+    let touchTarget: HTMLElement | null = null;
+    const onTouchStart = (event: TouchEvent) => {
+      touchTarget = event.target as HTMLElement;
+      if (debounce) clearTimeout(debounce);
+      debounce = setTimeout(() => {
+        touchTarget?.addEventListener("touchmove", onTouchMove, {
+          passive: true,
+        });
+      }, 200);
+    };
+
+    const onTouchEnd = () => {
+      handleTouchEnd((x, y, interpolationX, interpolationY) => {
+        mouse = { x, y };
+        interpolation = { x: interpolationX, y: interpolationY };
+      });
+    };
+
+    document.addEventListener("mousemove", onMouseMove, { passive: true });
+    const landingDiv = document.getElementById("landingDiv");
+    if (landingDiv) {
+      landingDiv.addEventListener("touchstart", onTouchStart, { passive: true });
+      landingDiv.addEventListener("touchend", onTouchEnd, { passive: true });
+    }
+
+    const animate = () => {
+      if (isDisposed) return;
+      rafId = requestAnimationFrame(animate);
+      // Clamp delta so initial stalls or tab switches never jump the character
+      const delta = Math.min(clock.getDelta(), 0.05);
+      // Update mixer FIRST so body/arms/blink stay synced
+      if (mixer) {
+        mixer.update(delta);
+      }
+      if (headBone) {
+        if (introStarted) {
+          introStartElapsed += delta;
+          // If the user hasn't moved yet, smoothly guide gaze upward with the rising ball from the bottom
+          if (!userMovedMouse) {
+            const rise = Math.min(1, introStartElapsed / 0.85);
+            const eased = 1 - Math.pow(1 - rise, 3);
+            mouse.x = 0;
+            mouse.y = THREE.MathUtils.lerp(-0.9, 0.18, eased);
+          }
+
+          // Hand off spine.006 immediately (no 2-3s delay!) with a crisp smooth blend
+          if (!headReady) {
+            headBaseRot.x = headBone.rotation.x;
+            headBaseRot.y = headBone.rotation.y;
+            headBlend = 0;
+            headReady = true;
+          }
+          const blendSpeed = userMovedMouse ? 4.5 : 2.2;
+          headBlend = Math.min(1, headBlend + delta * blendSpeed);
+          const prevX = headBone.rotation.x;
+          const prevY = headBone.rotation.y;
+          headBone.rotation.x = headBaseRot.x;
+          headBone.rotation.y = headBaseRot.y;
           handleHeadRotation(
             headBone,
             mouse.x,
             mouse.y,
             interpolation.x,
             interpolation.y,
-            THREE.MathUtils.lerp
+            THREE.MathUtils.lerp,
+            delta
           );
-          light.setPointLight(screenLight);
+          headBaseRot.x = headBone.rotation.x;
+          headBaseRot.y = headBone.rotation.y;
+          headBone.rotation.x = THREE.MathUtils.lerp(prevX, headBaseRot.x, headBlend);
+          headBone.rotation.y = THREE.MathUtils.lerp(prevY, headBaseRot.y, headBlend);
         }
-        const delta = clock.getDelta();
-        if (mixer) {
-          mixer.update(delta);
-        }
-        renderer.render(scene, camera);
-      };
-      animate();
-      return () => {
-        clearTimeout(debounce);
-        scene.clear();
-        renderer.dispose();
-        window.removeEventListener("resize", () =>
-          handleResize(renderer, camera, canvasDiv, character!)
-        );
-        if (canvasDiv.current) {
-          canvasDiv.current.removeChild(renderer.domElement);
-        }
-        if (landingDiv) {
-          document.removeEventListener("mousemove", onMouseMove);
-          landingDiv.removeEventListener("touchstart", onTouchStart);
-          landingDiv.removeEventListener("touchend", onTouchEnd);
-        }
-      };
-    }
-  }, []);
+        light.setPointLight(screenLight);
+      }
+      renderer.render(scene, camera);
+    };
+    rafId = requestAnimationFrame(animate);
+
+    return () => {
+      isDisposed = true;
+      cancelAnimationFrame(rafId);
+      progress.clear();
+      if (debounce) clearTimeout(debounce);
+      if (introTimer) clearTimeout(introTimer);
+      if (animCleanup) animCleanup();
+      if (resizeHandler) window.removeEventListener("resize", resizeHandler);
+      document.removeEventListener("mousemove", onMouseMove);
+      if (touchTarget) touchTarget.removeEventListener("touchmove", onTouchMove);
+      if (landingDiv) {
+        landingDiv.removeEventListener("touchstart", onTouchStart);
+        landingDiv.removeEventListener("touchend", onTouchEnd);
+      }
+      scene.clear();
+      renderer.dispose();
+      if (renderer.domElement.parentElement === containerEl) {
+        containerEl.removeChild(renderer.domElement);
+      }
+    };
+  }, [setLoading]);
 
   return (
     <>
